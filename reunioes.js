@@ -4,7 +4,7 @@ const L='1ª parte ANC + DCN às 14:00. 2ª parte com COM, CJM, ERO e ADM às 15
 const rj='Ensinamento para Auxiliares das RJM';
 const lm=d=>[d,'RLM','15:00','Reunião Local Ministerial',J,'c',L],rm=d=>[d,'RRM','19:30','Reunião Regional Ministerial',J,'c',R];
 export const E=[
-lm('01-02'),
+lm('01-09'),
 rm('02-03'),['02-25','AGO','19:30','Assembleia Geral Ordinária',J],
 ['03-28','RGE','09:00','RGE, ANC, DCN, COM e CJM Brasil e Exterior',N,'c','Transmissão online'],
 lm('04-03'),['04-24','TBR','13:00','Treinamento de Brigadistas',J],
