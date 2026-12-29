@@ -4,6 +4,7 @@ import { E, J, arquivo } from '../reunioes.js';
 
 const FUSO = 'America/Sao_Paulo';
 const ALERTAS = ['P7D', 'PT2H'];
+const ALERTAS_ASSINATURA = ['P7D', 'P1D', 'PT2H'];
 const DESLOCAMENTO = 'PT30M';
 const DURACAO_MIN = { ERJ: 90, ECJ: 90 };
 const DURACAO_PADRAO_MIN = 120;
@@ -33,28 +34,29 @@ function horario(e, somarMin = 0) {
   return `;TZID=${FUSO}:${e.d.replaceAll('-', '')}T${hhmm}00`;
 }
 
-function evento(e) {
+function evento(e, alertas) {
   const notas = [e.o, 'Término estimado: o livreto traz só o início.', 'Fonte: Calendário de Reuniões 2027, Regional Jundiaí'];
   return [
     'BEGIN:VEVENT',
-    `UID:${arquivo(e).replace('.ics', '')}@reunioes-ministerio-2027`,
+    `UID:${e.i}@reunioes-ministerio-2027`,
     `DTSTAMP:${carimbo}`,
     `DTSTART${horario(e)}`,
     `DTEND${horario(e, DURACAO_MIN[e.s] ?? DURACAO_PADRAO_MIN)}`,
     `SUMMARY:${esc(e.t)}`,
     ...(e.l === J ? [`LOCATION:${esc(e.l)}`, 'X-APPLE-TRAVEL-ADVISORY-BEHAVIOR:DISABLED', `X-APPLE-TRAVEL-DURATION;VALUE=DURATION:${DESLOCAMENTO}`] : []),
     `DESCRIPTION:${esc(notas.filter(Boolean).join('\n'))}`,
-    ...ALERTAS.flatMap((a) => ['BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${esc(e.t)}`, `TRIGGER:-${a}`, 'END:VALARM']),
+    ...alertas.flatMap((a) => ['BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${esc(e.t)}`, `TRIGGER:-${a}`, 'END:VALARM']),
     'END:VEVENT',
   ];
 }
 
-function calendario(eventos) {
+function calendario(eventos, { alertas = ALERTAS, cabecalho = [] } = {}) {
   return [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
     'PRODID:-//reunioes-ministerio-2027//PT-BR',
     'CALSCALE:GREGORIAN',
+    ...cabecalho,
     'BEGIN:VTIMEZONE',
     `TZID:${FUSO}`,
     'BEGIN:STANDARD',
@@ -64,15 +66,21 @@ function calendario(eventos) {
     'TZNAME:-03',
     'END:STANDARD',
     'END:VTIMEZONE',
-    ...eventos.flatMap(evento),
+    ...eventos.flatMap((e) => evento(e, alertas)),
     'END:VCALENDAR',
   ].map(dobrar).join('\r\n') + '\r\n';
 }
 
+if (new Set(E.map((e) => e.i)).size !== E.length) throw new Error('Duas reuniões têm o mesmo id');
 if (new Set(E.map(arquivo)).size !== E.length) throw new Error('Duas reuniões geram o mesmo arquivo .ics');
 
 mkdirSync(saida, { recursive: true });
 for (const e of E) writeFileSync(join(saida, arquivo(e)), calendario([e]));
 const meus = E.filter((e) => e.k === 'c');
 writeFileSync(join(saida, 'meus-compromissos.ics'), calendario(meus));
-console.log(`${E.length} reuniões e meus-compromissos.ics (${meus.length}) em ${saida}`);
+const assinatura = {
+  alertas: ALERTAS_ASSINATURA,
+  cabecalho: ['METHOD:PUBLISH', 'X-WR-CALNAME:Ministério 2027 (CJM)', `X-WR-TIMEZONE:${FUSO}`, 'REFRESH-INTERVAL;VALUE=DURATION:PT12H', 'X-PUBLISHED-TTL:PT12H'],
+};
+writeFileSync(join(saida, 'assinatura-cjm.ics'), calendario(meus, assinatura));
+console.log(`${E.length} reuniões, meus-compromissos.ics e assinatura-cjm.ics (${meus.length}) em ${saida}`);
